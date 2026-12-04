@@ -7,14 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../currency/currency.dart';
-import '../fund/fund_deposit_sheet.dart';
-import '../fund/fund_repository.dart';
 import '../home/home_navigation.dart';
 import '../periods/create_period_sheet.dart';
 import 'tutorial_provider.dart';
 
 /// Acciones con las que el usuario puede terminar la guía rápida.
-enum TutorialAction { createPeriod, initialFund }
+enum TutorialAction { createPeriod }
 
 /// Muestra la guía rápida. Se marca como vista salga como salga el usuario
 /// (omitir, deslizar hacia abajo o terminar), y luego se ejecuta la acción elegida.
@@ -33,9 +31,6 @@ Future<void> showTutorial(BuildContext context) async {
     case TutorialAction.createPeriod:
       container.read(homeTabProvider.notifier).state = 0;
       await showCreatePeriodSheet(context);
-    case TutorialAction.initialFund:
-      container.read(homeTabProvider.notifier).state = 1;
-      await showFundDepositSheet(context);
   }
 }
 
@@ -57,45 +52,26 @@ class _State extends ConsumerState<TutorialSheet> {
 
   static const _steps = <_StepData>[
     _StepData(
-      title: 'Bienvenido a Verdio',
-      body: 'Te mostramos cómo organizar tu dinero en pocos pasos. Es rápido y puedes omitirlo cuando quieras.',
-      art: _WelcomeArt(),
-    ),
-    _StepData(
-      title: '1. Crea un período',
+      title: '1. Crea tu período',
       body:
-          'Un período es un ciclo de tu dinero con las fechas que elijas: un mes, una quincena o cualquier rango. Verdio te sugiere el siguiente ciclo según el anterior y respeta los fines de mes reales. Le pones un presupuesto y ves cuánto te queda disponible.',
+          'Elige las fechas (un mes, una quincena…) y cuánto dinero tienes para ese tiempo. Verdio te muestra cuánto te queda disponible.',
       art: _PeriodArt(),
     ),
     _StepData(
       title: '2. Reparte en partidas',
       body:
-          'Las partidas son tus rubros de gasto: Alimentos, Transporte, Servicios… Toca una para anotar tus gastos y verás una barra con tu límite. Según su categoría, Verdio puede recordarte pagos o avisarte cerca del límite, sin saturarte.',
+          'Las partidas son tus rubros: Alimentos, Transporte, Servicios… Ponle un límite a cada una y verás una barra de cuánto llevas.',
       art: _ItemsArt(),
     ),
     _StepData(
-      title: '3. Ahorra tiempo con plantillas',
-      body:
-          'Guarda tus partidas habituales en una plantilla y úsala al crear cada período: todo aparece listo, sin repetir el trabajo cada mes.',
-      art: _TemplateArt(),
+      title: '3. Anota tus gastos',
+      body: 'Toca una partida y registra lo que gastas. Toma unos segundos y todo se actualiza solo.',
+      art: _ExpenseArt(),
     ),
     _StepData(
-      title: '4. Tu Caja General',
-      body:
-          'Es tu fondo común. Allí registras tu fondo inicial (solo una vez) y recibes lo que sobra al cerrar un período. Si un período se queda corto, lo repones desde la Caja. Puedes filtrar los movimientos por uno o varios períodos. Mover dinero entre la Caja y un período no cuenta como gasto.',
-      art: _FundArt(),
-    ),
-    _StepData(
-      title: '5. Revisa tu resumen',
-      body:
-          'En Resumen ves el año completo o un período concreto: lo gastado frente al presupuesto, tu ahorro o déficit, cuántos días faltan para que termine (o hace cuánto terminó), gráficos, partidas, categorías y mayores gastos. Puedes exportarlo a PDF.',
+      title: '4. Mira cuánto te queda',
+      body: 'En Resumen ves lo gastado, lo que te queda y tus gráficos. Puedes volver a esta guía desde Ajustes.',
       art: _StatsArt(),
-    ),
-    _StepData(
-      title: '¡Todo listo!',
-      body:
-          'Cierra cada período cuando termine y revisa tu evolución en Resumen. Puedes volver a ver esta guía cuando quieras desde Ajustes.',
-      art: _ReadyArt(),
     ),
   ];
 
@@ -114,7 +90,6 @@ class _State extends ConsumerState<TutorialSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final showFundCta = ref.watch(fundStatusProvider).valueOrNull?.hasInitial != true;
     final height = math.min(MediaQuery.sizeOf(context).height * 0.85, 640.0);
 
     return SizedBox(
@@ -145,7 +120,7 @@ class _State extends ConsumerState<TutorialSheet> {
               Expanded(
                 child: FilledButton(
                   onPressed: () => _go(_index + 1),
-                  child: Text(_index == 0 ? 'Comenzar' : 'Siguiente'),
+                  child: const Text('Siguiente'),
                 ),
               ),
             ])
@@ -156,14 +131,6 @@ class _State extends ConsumerState<TutorialSheet> {
                 icon: const Icon(Icons.event_available_rounded),
                 label: const Text('Crear mi primer período'),
               ),
-              if (showFundCta) ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, TutorialAction.initialFund),
-                  icon: const Icon(Icons.savings_outlined),
-                  label: const Text('Configurar fondo inicial'),
-                ),
-              ],
               TextButton(onPressed: () => Navigator.pop(context), child: const Text('Explorar por mi cuenta')),
             ]),
         ]),
@@ -214,22 +181,6 @@ class _Dots extends StatelessWidget {
 }
 
 // ============================================================ Ilustraciones (maquetas con cifras de ejemplo)
-
-class _WelcomeArt extends StatelessWidget {
-  const _WelcomeArt();
-  @override
-  Widget build(BuildContext context) => const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        CircleAvatar(radius: 44, backgroundColor: AppColors.mint, child: Icon(Icons.eco_rounded, size: 48, color: AppColors.primary)),
-        SizedBox(height: 18),
-        Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
-          Pill('Períodos'),
-          Pill('Partidas'),
-          Pill('Plantillas'),
-          Pill('Caja General'),
-          Pill('Resumen'),
-        ]),
-      ]);
-}
 
 class _PeriodArt extends ConsumerWidget {
   const _PeriodArt();
@@ -301,86 +252,6 @@ class _ItemsArt extends ConsumerWidget {
   }
 }
 
-class _Check extends StatelessWidget {
-  const _Check(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 3),
-        child: Row(children: [
-          const Icon(Icons.check_rounded, size: 14, color: AppColors.emerald),
-          const SizedBox(width: 4),
-          Text(text, style: const TextStyle(fontSize: 12)),
-        ]),
-      );
-}
-
-class _TemplateArt extends StatelessWidget {
-  const _TemplateArt();
-  @override
-  Widget build(BuildContext context) => const Row(children: [
-        Expanded(
-          child: AppCard(
-            padding: EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('Mi mes típico', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-              SizedBox(height: 4),
-              _Check('Alimentos'),
-              _Check('Transporte'),
-              _Check('Servicios'),
-            ]),
-          ),
-        ),
-        Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.arrow_forward_rounded, color: AppColors.primary)),
-        Expanded(
-          child: AppCard(
-            padding: EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Pill('Nuevo período'),
-              SizedBox(height: 8),
-              Text('3 partidas listas', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-              Text('sin repetir nada', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-            ]),
-          ),
-        ),
-      ]);
-}
-
-class _FundLine extends StatelessWidget {
-  const _FundLine(this.icon, this.text);
-  final IconData icon;
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Row(children: [
-          Icon(icon, size: 16, color: Colors.white),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 13))),
-        ]),
-      );
-}
-
-class _FundArt extends ConsumerWidget {
-  const _FundArt();
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fmt = ref.watch(moneyProvider);
-    return AppCard(
-      gradient: heroGradient,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        const Text('Fondo común', style: TextStyle(color: Color(0xFFBFE5D1), fontSize: 12)),
-        Text(fmt(500), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const _FundLine(Icons.south_west_rounded, 'Entra lo que sobra al cerrar un período'),
-        const _FundLine(Icons.north_east_rounded, 'Sale para reponer un período corto'),
-        const SizedBox(height: 10),
-        const Text('Mover dinero aquí no es un gasto.', style: TextStyle(color: Color(0xFFBFE5D1), fontSize: 12)),
-      ]),
-    );
-  }
-}
-
 class _StatsArt extends ConsumerWidget {
   const _StatsArt();
   static const _bars = [0.35, 0.6, 0.45, 0.8, 0.5, 0.95, 0.4, 0.55];
@@ -430,33 +301,22 @@ class _StatsArt extends ConsumerWidget {
   }
 }
 
-class _ChecklistRow extends StatelessWidget {
-  const _ChecklistRow(this.n, this.text);
-  final int n;
-  final String text;
+class _ExpenseArt extends ConsumerWidget {
+  const _ExpenseArt();
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(children: [
-          CircleAvatar(
-            radius: 12,
-            backgroundColor: AppColors.mint,
-            child: Text('$n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
-          ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fmt = ref.watch(moneyProvider);
+    return AppCard(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const CircleAvatar(radius: 16, backgroundColor: AppColors.mint, child: Icon(Icons.restaurant_rounded, size: 18, color: AppColors.primary)),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600))),
+          const Expanded(child: Text('Almuerzo', style: TextStyle(fontWeight: FontWeight.w700))),
+          Text('- ${fmt(18)}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.forest)),
         ]),
-      );
-}
-
-class _ReadyArt extends StatelessWidget {
-  const _ReadyArt();
-  @override
-  Widget build(BuildContext context) => const AppCard(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _ChecklistRow(1, 'Crea tu primer período'),
-          _ChecklistRow(2, 'Reparte tu presupuesto en partidas'),
-          _ChecklistRow(3, 'Registra tu fondo inicial en la Caja'),
-        ]),
-      );
+        const SizedBox(height: 14),
+        FilledButton.icon(onPressed: null, icon: const Icon(Icons.add_rounded), label: const Text('Anotar gasto')),
+      ]),
+    );
+  }
 }

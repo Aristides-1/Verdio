@@ -8,7 +8,6 @@ import '../../core/utils/calendar.dart';
 import '../../core/utils/errors.dart';
 import '../../core/utils/formatters.dart';
 import '../currency/currency.dart';
-import '../templates/template_repository.dart';
 import '../tutorial/tutorial_target.dart';
 import 'models.dart';
 import 'period_planner.dart';
@@ -32,7 +31,6 @@ class _State extends ConsumerState<_CreatePeriodSheet> {
   final _name = TextEditingController();
   final _budget = TextEditingController();
   late DateTimeRange _range;
-  String? _templateId;
   bool _busy = false, _nameTouched = false, _rangeTouched = false;
 
   @override
@@ -81,24 +79,50 @@ class _State extends ConsumerState<_CreatePeriodSheet> {
     if (r != null) _setRange(DateTimeRange(start: dateOnly(r.start), end: dateOnly(r.end)));
   }
 
+  /// El período más reciente que empieza antes del nuevo (la lista llega ordenada de más nuevo a más antiguo).
+  Period? _previousOf(List<Period> periods) {
+    for (final p in periods) {
+      if (p.start.isBefore(_range.start)) return p;
+    }
+    return null;
+  }
+
+  /// Copia nombre, categoría, monto y recordatorio de las partidas del período anterior.
+  /// Es un extra: si algo falla, el período ya está creado y se avisa sin bloquear al usuario.
+  Future<bool> _copyItemsFrom(Period previous, String newPeriodId) async {
+    final repo = ref.read(periodRepositoryProvider);
+    try {
+      final items = await repo.items(previous.id);
+      for (final it in items) {
+        await repo.addItem(newPeriodId, name: it.name, categoryId: it.categoryId, planned: it.planned, reminder: it.reminder);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _save() async {
     final budget = _budget.text.trim().isEmpty ? 0.0 : parseAmount(_budget.text);
     if (_name.text.trim().isEmpty) return showSnack(context, 'Ponle un nombre al período', error: true);
     if (budget == null || budget < 0) return showSnack(context, 'Presupuesto no válido', error: true);
     final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context); // sigue válido aunque la hoja ya se haya cerrado
     setState(() => _busy = true);
     try {
-      await ref.read(periodRepositoryProvider).create(
+      final previous = _previousOf(ref.read(periodsProvider).valueOrNull ?? const <Period>[]);
+      final newId = await ref.read(periodRepositoryProvider).create(
             name: _name.text.trim(),
             start: _range.start,
             end: _range.end,
             budget: budget,
-            templateId: _templateId,
           );
+      final copied = previous == null ? true : await _copyItemsFrom(previous, newId);
       invalidateFinanceIn(container);
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       Navigator.pop(context);
+      if (!copied) showSnackOn(messenger, 'Período creado, pero no se pudieron copiar las partidas del anterior', error: true);
     } catch (e) {
       if (!mounted) return;
       showSnack(context, friendlyError(e), error: true);
@@ -109,10 +133,10 @@ class _State extends ConsumerState<_CreatePeriodSheet> {
   @override
   Widget build(BuildContext context) {
     final periods = ref.watch(periodsProvider).valueOrNull ?? const <Period>[];
-    final templates = ref.watch(templatesProvider).valueOrNull ?? const <ExpenseTemplate>[];
     final symbol = ref.watch(currentCurrencyProvider).symbol;
     final options = planQuickOptions(periods);
     final conflict = firstConflict(_range, periods);
+    final previous = _previousOf(periods);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
@@ -186,22 +210,14 @@ class _State extends ConsumerState<_CreatePeriodSheet> {
                 decoration: InputDecoration(labelText: 'Presupuesto / ingreso del período', prefixText: '$symbol '),
               ),
             ),
-            if (templates.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              TutorialTarget(
-                id: 'createPeriod.template',
-                child: DropdownButtonFormField<String?>(
-                  key: ValueKey('tpl-${templates.length}'),
-                  initialValue: _templateId,
-                  decoration: const InputDecoration(labelText: 'Plantilla de gastos (opcional)'),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Sin plantilla')),
-                    for (final t in templates) DropdownMenuItem(value: t.id, child: Text(t.name)),
-                  ],
-                  onChanged: (v) => setState(() => _templateId = v),
+            if (previous != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4),
+                child: Text(
+                  'Copiaremos las partidas de «${previous.name}» para que no empieces de cero.',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
               ),
-            ],
             const SizedBox(height: 20),
             TutorialTarget(
               id: 'createPeriod.save',
@@ -217,4 +233,4 @@ class _State extends ConsumerState<_CreatePeriodSheet> {
       ),
     );
   }
-}
+}

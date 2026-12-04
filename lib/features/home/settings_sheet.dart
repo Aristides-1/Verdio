@@ -80,7 +80,7 @@ class _SettingsSheet extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: const CircleAvatar(backgroundColor: AppColors.mint, child: Icon(Icons.school_outlined, color: AppColors.primary)),
             title: const Text('Ver tutorial', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Guía rápida o tutorial práctico paso a paso'),
+            subtitle: const Text('Repaso rápido en 4 pasos'),
             onTap: () {
               Navigator.pop(context);
               if (pageContext.mounted) launchTutorial(pageContext);
@@ -127,4 +127,4 @@ class _SettingsSheet extends ConsumerWidget {
       ),
     );
   }
-}
+}

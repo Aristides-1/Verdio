@@ -12,13 +12,11 @@ import '../categories/reminder_section.dart';
 import '../currency/currency.dart';
 import '../expenses/add_expense_sheet.dart';
 import '../expenses/expense_repository.dart';
-import '../fund/fund_repository.dart';
 import '../tutorial/tutorial_target.dart';
 import 'add_item_sheet.dart';
 import 'bucket_sheet.dart';
 import 'models.dart';
 import 'period_repository.dart';
-import 'replenish_sheet.dart';
 
 enum _PeriodView { items, history }
 
@@ -97,33 +95,17 @@ class _BodyState extends ConsumerState<_Body> {
 
   Future<void> _close() async {
     final fmt = ref.read(moneyProvider);
-    final fund = ref.read(fundBalanceProvider).valueOrNull;
-    final hasRem = p.balance > 0;
-    final hasDeficit = p.balance < 0;
-    final choice = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Cerrar "${p.name}"'),
-        content: Text(hasRem
-            ? 'Remanente: ${fmt(p.balance)}.\n'
-                '${fund != null ? 'Si lo envías, la Caja pasará de ${fmt(fund)} a ${fmt(fund + p.balance)}.\n' : ''}'
-                '\nSi lo envías a la Caja General ahora, no podrá reenviarse (salvo que reabras el período). Un período cerrado no admite más gastos.'
-            : hasDeficit
-                ? 'El período tiene un déficit de ${fmt(-p.balance)}. Podrás cubrirlo con una reposición desde la Caja después de cerrarlo.'
-                : 'El período no tiene remanente. Una vez cerrado no admitirá más gastos.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          if (hasRem) TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cerrar sin enviar')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () => Navigator.pop(ctx, hasRem),
-            child: Text(hasRem ? 'Cerrar y enviar' : 'Cerrar'),
-          ),
-        ],
-      ),
+    final ok = await _confirm(
+      title: 'Cerrar "${p.name}"',
+      message: p.balance > 0
+          ? 'Te sobraron ${fmt(p.balance)}. Un período cerrado no admite más gastos.'
+          : p.balance < 0
+              ? 'Gastaste ${fmt(-p.balance)} más de lo presupuestado. Un período cerrado no admite más gastos.'
+              : 'Un período cerrado no admite más gastos.',
+      confirmLabel: 'Cerrar',
     );
-    if (choice == null || !mounted) return;
-    await _guard(() => ref.read(periodRepositoryProvider).close(p.id, sendToFund: choice), 'Período cerrado');
+    if (ok != true || !mounted) return;
+    await _guard(() => ref.read(periodRepositoryProvider).close(p.id, sendToFund: false), 'Período cerrado');
   }
 
   Future<void> _reopen() async {
@@ -138,19 +120,6 @@ class _BodyState extends ConsumerState<_Body> {
     if (ok != true || !mounted) return;
     await _guard(() => ref.read(periodRepositoryProvider).reopen(p.id), 'Período reabierto');
   }
-
-  Future<void> _sendRemainder() async {
-    final fmt = ref.read(moneyProvider);
-    final ok = await _confirm(
-      title: 'Enviar remanente',
-      message: 'Se enviarán ${fmt(p.balance)} a la Caja General. Solo se puede enviar una vez (a menos que reabras el período).',
-      confirmLabel: 'Enviar',
-    );
-    if (ok != true || !mounted) return;
-    await _guard(() => ref.read(periodRepositoryProvider).sendRemainder(p.id), 'Remanente enviado a la Caja General');
-  }
-
-  Future<void> _replenish() => showReplenishSheet(context, period: p);
 
   Future<void> _deletePeriod() async {
     final ok = await _confirm(
@@ -206,26 +175,14 @@ class _BodyState extends ConsumerState<_Body> {
     final deficit = p.balance < 0;
     if (!p.isClosed) {
       return [
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: _replenish,
-              icon: const Icon(Icons.south_west_rounded),
-              label: const Text('Reponer'),
-            ),
+        TutorialTarget(
+          id: 'period.close',
+          child: FilledButton.icon(
+            onPressed: _close,
+            icon: const Icon(Icons.lock_outline_rounded),
+            label: const Text('Cerrar período'),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TutorialTarget(
-              id: 'period.close',
-              child: FilledButton.icon(
-                onPressed: _close,
-                icon: const Icon(Icons.lock_outline_rounded),
-                label: const Text('Cerrar'),
-              ),
-            ),
-          ),
-        ]),
+        ),
       ];
     }
     return [
@@ -236,20 +193,6 @@ class _BodyState extends ConsumerState<_Body> {
             const SizedBox(width: 10),
             Expanded(child: Text('Este período cerró con un déficit de ${fmt(-p.balance)}.')),
           ]),
-        ),
-        const SizedBox(height: 10),
-        FilledButton.icon(
-          onPressed: _replenish,
-          icon: const Icon(Icons.south_west_rounded),
-          label: const Text('Reponer'),
-        ),
-        const SizedBox(height: 10),
-      ],
-      if (p.canSendRemainder) ...[
-        FilledButton.icon(
-          onPressed: _sendRemainder,
-          icon: const Icon(Icons.north_east_rounded),
-          label: Text('Enviar ${fmt(p.balance)} a la Caja'),
         ),
         const SizedBox(height: 10),
       ],
@@ -682,4 +625,4 @@ class _PlanSummary extends ConsumerWidget {
       ]),
     );
   }
-}
+}

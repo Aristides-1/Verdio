@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../notifications/notification_service.dart';
 import '../periods/periods_page.dart';
 import '../stats/stats_page.dart';
-import '../templates/templates_page.dart';
 import '../tutorial/tutorial_launcher.dart';
 import '../tutorial/tutorial_provider.dart';
 import '../tutorial/tutorial_target.dart';
@@ -20,7 +19,7 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserver {
-  static const _pages = <Widget>[PeriodsPage(), TemplatesPage(), StatsPage()];
+  static const _pages = <Widget>[PeriodsPage(), StatsPage()];
   bool _tutorialShown = false; // una sola vez por sesión de esta pantalla
 
   @override
@@ -72,10 +71,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
           TutorialTarget(
             id: 'nav.periods',
             child: NavigationDestination(icon: Icon(Icons.event_note_outlined), selectedIcon: Icon(Icons.event_note_rounded), label: 'Períodos'),
-          ),
-          TutorialTarget(
-            id: 'nav.templates',
-            child: NavigationDestination(icon: Icon(Icons.copy_all_outlined), selectedIcon: Icon(Icons.copy_all_rounded), label: 'Plantillas'),
           ),
           TutorialTarget(
             id: 'nav.stats',

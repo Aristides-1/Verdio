@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../fund/fund_page.dart';
 import '../notifications/notification_service.dart';
 import '../periods/periods_page.dart';
 import '../stats/stats_page.dart';
@@ -21,7 +20,7 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserver {
-  static const _pages = <Widget>[PeriodsPage(), FundPage(), TemplatesPage(), StatsPage()];
+  static const _pages = <Widget>[PeriodsPage(), TemplatesPage(), StatsPage()];
   bool _tutorialShown = false; // una sola vez por sesión de esta pantalla
 
   @override
@@ -75,10 +74,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
             child: NavigationDestination(icon: Icon(Icons.event_note_outlined), selectedIcon: Icon(Icons.event_note_rounded), label: 'Períodos'),
           ),
           TutorialTarget(
-            id: 'nav.fund',
-            child: NavigationDestination(icon: Icon(Icons.savings_outlined), selectedIcon: Icon(Icons.savings_rounded), label: 'Caja'),
-          ),
-          TutorialTarget(
             id: 'nav.templates',
             child: NavigationDestination(icon: Icon(Icons.copy_all_outlined), selectedIcon: Icon(Icons.copy_all_rounded), label: 'Plantillas'),
           ),
@@ -90,4 +85,4 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
       ),
     );
   }
-}
+}
